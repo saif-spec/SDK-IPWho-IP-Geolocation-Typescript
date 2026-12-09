@@ -55,7 +55,7 @@ IpGeoResponse
     └── responseArray?: IpGeoResponse[]   // bulk only
 ```
 
-The client sends your API key in the `Authorization` header, so it isn't part of the request URL.
+Version 3 sends the API key in the `Authorization: Bearer` header. When upgrading from 2.x, update any custom `baseUrl` gateway that authenticates through the `apiKey` query parameter to accept Bearer authentication. Configure HTTP tracing to redact the header.
 
 ## Reading the full response (8.8.8.8)
 
@@ -176,8 +176,8 @@ Fields can be `null`. For example, `currency` and the country fields are `null` 
 
 - **apiKey**: [IPWho](https://www.ipwho.org) key, sent as `Authorization: Bearer`. Required.
 - **options.baseUrl**: default `https://api.ipwho.org`.
-- **options.timeout**: milliseconds (default `30000`).
-- **Throws**: `IPWhoError` if the key is empty.
+- **options.timeout**: milliseconds for the request and response body (default `30000`).
+- **Throws** `IPWhoError` for an empty or invalid key.
 
 ### `lookup(ip, options?): Promise<IpGeoResponse>`
 
@@ -281,7 +281,7 @@ The wire JSON mixes casings (`postal_Code`, `flag_Icon`, `isVpn`). The client no
 ## Troubleshooting
 
 - **Missing API key**: [ipwho.org](https://www.ipwho.org).
-- HTTP 403: your key or plan doesn't allow the request, or it was blocked before reaching the API because of its `User-Agent`. The SDK sends `ipwho-js-sdk/1.0.0`.
+- HTTP 403 can indicate a restriction on the key or plan, or a `User-Agent` block. The SDK sends `ipwho-js-sdk/3.0.0`.
 - **HTTP 429 / 404**: `RateLimitError` / `InvalidIPError`.
 - **Null fields**: city and user-agent are often empty on infrastructure IPs.
 
@@ -299,10 +299,10 @@ IPWHO_API_KEY=your_key node test_ipwho.mjs
 
 ## Changelog
 
-### v2.0.0
+### v3.0.0
 
-- `lookup` / `me` / `bulk` matching [api.ipwho.org](https://api.ipwho.org)
-- Full `IpGeoResponse` instead of v1 getters
+- Custom gateways must accept Bearer authentication. Bulk lookups preserve flat and legacy nested results.
+- See [CHANGELOG.md](CHANGELOG.md) for response validation, timeout, and diagnostic changes.
 
 ## License
 

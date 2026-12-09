@@ -95,6 +95,37 @@ test('fields and format are the only query parameters', async () => {
   assert.equal(res.data.ip, 'ip,8.8.8.8');
 });
 
+test('bulk preserves nested legacy data and failures without data', async () => {
+  reply = { status: 200, body: JSON.stringify({
+    success: true,
+    data: { responseArray: [
+      { success: true, data: { ip: '2001:db8::1', currency: null } },
+      { success: false, message: 'Unavailable' },
+    ] },
+  }) };
+  const rows = (await client.bulk(['2001:db8::1', '192.0.2.1'])).data.responseArray;
+  assert.equal(rows[0].data.ip, '2001:db8::1');
+  assert.equal(rows[0].data.currency, null);
+  assert.deepEqual(rows[1], { success: false, data: null, message: 'Unavailable' });
+});
+
+test('bulk rejects a malformed row or missing response array with an SDK error', async () => {
+  for (const data of [{}, { responseArray: [null] }, { responseArray: [{ data: [] }] }]) {
+    reply = { status: 200, body: JSON.stringify({ success: true, data }) };
+    await assert.rejects(client.bulk(['192.0.2.1']), APIResponseError);
+  }
+});
+
+test('an echoed credential is removed from HTTP error diagnostics', async () => {
+  reply = { status: 401, body: JSON.stringify({ message: `Rejected ${KEY}` }) };
+  await assert.rejects(client.me(), (err) => {
+    assert.ok(err instanceof APIResponseError);
+    assert.equal(err.message, 'HTTP 401: Rejected [redacted]');
+    assert.ok(!err.stack.includes(KEY));
+    return true;
+  });
+});
+
 for (const [status, body, type] of [
   [404, '{"success":false,"message":"Reserved range/Invalid IP address"}', InvalidIPError],
   [429, '{"error":"rate_limit_exceeded"}', RateLimitError],
